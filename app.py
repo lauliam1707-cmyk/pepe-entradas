@@ -1,17 +1,22 @@
 from flask import Flask, render_template, request, redirect, url_for
-import sqlite3
+import psycopg2
 import os
 import random
 
 app = Flask(__name__)
-DB_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'sorteo.db')
+DATABASE_URL = os.environ.get('DATABASE_URL')
+
+def get_db_connection():
+    return psycopg2.connect(DATABASE_URL)
 
 def init_db():
-    conn = sqlite3.connect(DB_PATH)
+    if not DATABASE_URL:
+        return
+    conn = get_db_connection()
     c = conn.cursor()
     c.execute('''
         CREATE TABLE IF NOT EXISTS participantes (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            id SERIAL PRIMARY KEY,
             nombre TEXT NOT NULL,
             dni TEXT NOT NULL,
             telefono TEXT NOT NULL,
@@ -22,6 +27,7 @@ def init_db():
         )
     ''')
     conn.commit()
+    c.close()
     conn.close()
 
 init_db()
@@ -37,13 +43,14 @@ def index():
         total = cantidad * 1.00
         codigo_operacion = request.form['codigo_operacion']
 
-        conn = sqlite3.connect(DB_PATH)
+        conn = get_db_connection()
         c = conn.cursor()
         c.execute('''
             INSERT INTO participantes (nombre, dni, telefono, cantidad, total, codigo_operacion)
-            VALUES (?, ?, ?, ?, ?, ?)
+            VALUES (%s, %s, %s, %s, %s, %s)
         ''', (nombre, dni, telefono, cantidad, total, codigo_operacion))
         conn.commit()
+        c.close()
         conn.close()
         mensaje = "¡Registro enviado con éxito! Validaremos tu pago por Yape pronto."
 
@@ -51,37 +58,41 @@ def index():
 
 @app.route('/admin')
 def admin():
-    conn = sqlite3.connect(DB_PATH)
+    conn = get_db_connection()
     c = conn.cursor()
     c.execute('SELECT * FROM participantes ORDER BY id DESC')
     participantes = c.fetchall()
+    c.close()
     conn.close()
     return render_template('admin.html', participantes=participantes, ganador=None, error_sorteo=None)
 
 @app.route('/aprobar/<int:id>')
 def aprobar(id):
-    conn = sqlite3.connect(DB_PATH)
+    conn = get_db_connection()
     c = conn.cursor()
-    c.execute("UPDATE participantes SET estado = 'Aprobado' WHERE id = ?", (id,))
+    c.execute("UPDATE participantes SET estado = 'Aprobado' WHERE id = %s", (id,))
     conn.commit()
+    c.close()
     conn.close()
     return redirect(url_for('admin'))
 
 @app.route('/eliminar/<int:id>')
 def eliminar(id):
-    conn = sqlite3.connect(DB_PATH)
+    conn = get_db_connection()
     c = conn.cursor()
-    c.execute("DELETE FROM participantes WHERE id = ?", (id,))
+    c.execute("DELETE FROM participantes WHERE id = %s", (id,))
     conn.commit()
+    c.close()
     conn.close()
     return redirect(url_for('admin'))
 
 @app.route('/sortear')
 def sortear():
-    conn = sqlite3.connect(DB_PATH)
+    conn = get_db_connection()
     c = conn.cursor()
     c.execute('SELECT * FROM participantes ORDER BY id DESC')
     participantes = c.fetchall()
+    c.close()
     conn.close()
 
     aprobados = [p for p in participantes if p[7] == 'Aprobado']
@@ -93,7 +104,6 @@ def sortear():
             error_sorteo="No hay participantes aprobados todavía para realizar el sorteo."
         )
 
-    # Ponderación por cantidad de entradas compradas
     boletos = []
     for p in aprobados:
         cant = max(1, int(p[4]))
