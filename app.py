@@ -1,6 +1,7 @@
 from flask import Flask, render_template, request, redirect, url_for
 import sqlite3
 import os
+import random
 
 app = Flask(__name__)
 DB_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'sorteo.db')
@@ -55,7 +56,7 @@ def admin():
     c.execute('SELECT * FROM participantes ORDER BY id DESC')
     participantes = c.fetchall()
     conn.close()
-    return render_template('admin.html', participantes=participantes)
+    return render_template('admin.html', participantes=participantes, ganador=None, error_sorteo=None)
 
 @app.route('/aprobar/<int:id>')
 def aprobar(id):
@@ -65,6 +66,41 @@ def aprobar(id):
     conn.commit()
     conn.close()
     return redirect(url_for('admin'))
+
+@app.route('/eliminar/<int:id>')
+def eliminar(id):
+    conn = sqlite3.connect(DB_PATH)
+    c = conn.cursor()
+    c.execute("DELETE FROM participantes WHERE id = ?", (id,))
+    conn.commit()
+    conn.close()
+    return redirect(url_for('admin'))
+
+@app.route('/sortear')
+def sortear():
+    conn = sqlite3.connect(DB_PATH)
+    c = conn.cursor()
+    c.execute('SELECT * FROM participantes ORDER BY id DESC')
+    participantes = c.fetchall()
+    conn.close()
+
+    aprobados = [p for p in participantes if p[7] == 'Aprobado']
+    if not aprobados:
+        return render_template(
+            'admin.html',
+            participantes=participantes,
+            ganador=None,
+            error_sorteo="No hay participantes aprobados todavía para realizar el sorteo."
+        )
+
+    # Ponderación por cantidad de entradas compradas
+    boletos = []
+    for p in aprobados:
+        cant = max(1, int(p[4]))
+        boletos.extend([p] * cant)
+
+    ganador = random.choice(boletos)
+    return render_template('admin.html', participantes=participantes, ganador=ganador, error_sorteo=None)
 
 if __name__ == '__main__':
     app.run(debug=True)
