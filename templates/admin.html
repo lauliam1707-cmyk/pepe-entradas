@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Panel Admin - Pepe Entradas</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background-color: #111827;
+            color: #ffffff;
+            padding: 20px;
+        }
+        h1 {
+            text-align: center;
+        }
+        .tabla-contenedor {
+            overflow-x: auto;
+            margin-top: 20px;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            background-color: #1f2937;
+            border-radius: 10px;
+            overflow: hidden;
+        }
+        th, td {
+            padding: 12px;
+            text-align: left;
+            border-bottom: 1px solid #374151;
+            font-size: 14px;
+        }
+        th {
+            background-color: #742284;
+            color: white;
+        }
+        .btn-aprobar {
+            background-color: #10b981;
+            color: white;
+            padding: 6px 12px;
+            text-decoration: none;
+            border-radius: 6px;
+            font-weight: bold;
+            font-size: 12px;
+        }
+        .aprobado {
+            color: #34d399;
+            font-weight: bold;
+        }
+        .pendiente {
+            color: #fbbf24;
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+    <h1>Panel Admin - Pepe Entradas</h1>
+    <div class="tabla-contenedor">
+        <table>
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Nombre</th>
+                    <th>DNI</th>
+                    <th>Celular</th>
+                    <th>Cant.</th>
+                    <th>Total</th>
+                    <th>Operación</th>
+                    <th>Estado</th>
+                    <th>Acción</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for p in participantes %}
+                <tr>
+                    <td>{{ p[0] }}</td>
+                    <td>{{ p[1] }}</td>
+                    <td>{{ p[2] }}</td>
+                    <td>{{ p[3] }}</td>
+                    <td>{{ p[4] }}</td>
+                    <td>S/ {{ "%.2f"|format(p[5]) }}</td>
+                    <td>{{ p[6] }}</td>
+                    <td class="{{ 'aprobado' if p[7] == 'Aprobado' else 'pendiente' }}">{{ p[7] }}</td>
+                    <td>
+                        {% if p[7] != 'Aprobado' %}
+                            <a href="/aprobar/{{ p[0] }}" class="btn-aprobar">Aprobar</a>
+                        {% else %}
+                            ✔ Listo
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</body>
+</html>
